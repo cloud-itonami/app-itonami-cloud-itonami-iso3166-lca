@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-iso3166-lca
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.clouditonamiiso3166lca.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-iso3166-lca")
+  (:iri-base "https://itonami.cloud/ns/cloud-itonami-iso3166-lca#")
+
+  (class :cloud-itonami-iso3166-lca/ProcurementRegistration
+    (:extends [:kotoba/Resource])
+    (:implements [:cloud-itonami-iso3166-lca/DomainGovernedArtifact])
+    (:primary-key :cloud-itonami-iso3166-lca/entityId)
+    (:required [:cloud-itonami-iso3166-lca/entityId :cloud-itonami-iso3166-lca/registrationNumber :cloud-itonami-iso3166-lca/submissionDate :cloud-itonami-iso3166-lca/status :cloud-itonami-iso3166-lca/boardApprovalDate :cloud-itonami-iso3166-lca/isEligible])
+    (:invariant "registration.isEligible == true iff license.isActive == true and license.expiryDate > now()")
+    (:meaning "Enforces that a procurement registration cannot be approved unless the associated business license is active and unexpired."))
+
+  (class :cloud-itonami-iso3166-lca/BusinessLicense
+    (:extends [:kotoba/Resource])
+    (:implements [:cloud-itonami-iso3166-lca/DomainGovernedArtifact])
+    (:primary-key :cloud-itonami-iso3166-lca/entityId)
+    (:required [:cloud-itonami-iso3166-lca/entityId :cloud-itonami-iso3166-lca/licenseNumber :cloud-itonami-iso3166-lca/issueDate :cloud-itonami-iso3166-lca/expiryDate :cloud-itonami-iso3166-lca/taxCategory :cloud-itonami-iso3166-lca/isActive])
+    (:invariant "forall phase in orderedPhases: phase.isComplete implies all prior phases are also complete")
+    (:meaning "Ensures market-entry phases are completed in strict sequential order without skipping."))
+
+  (class :cloud-itonami-iso3166-lca/RegulatoryObligation
+    (:extends [:kotoba/Resource])
+    (:implements [:cloud-itonami-iso3166-lca/DomainGovernedArtifact])
+    (:primary-key :cloud-itonami-iso3166-lca/entityId)
+    (:required [:cloud-itonami-iso3166-lca/entityId :cloud-itonami-iso3166-lca/statuteReference :cloud-itonami-iso3166-lca/obligationType :cloud-itonami-iso3166-lca/deadline :cloud-itonami-iso3166-lca/isFulfilled :cloud-itonami-iso3166-lca/severity])
+    (:invariant "obligation.isFulfilled == false and obligation.deadline < now() implies obligation.severity >= 3")
+    (:meaning "Guarantees that unfulfilled obligations with past deadlines are flagged as critical violations."))
+
+  (class :cloud-itonami-iso3166-lca/ComplianceGovernor
+    (:extends [:kotoba/Resource])
+    (:implements [:cloud-itonami-iso3166-lca/DomainGovernedArtifact])
+    (:primary-key :cloud-itonami-iso3166-lca/entityId)
+    (:required [:cloud-itonami-iso3166-lca/entityId :cloud-itonami-iso3166-lca/governorVersion :cloud-itonami-iso3166-lca/lastAuditTimestamp :cloud-itonami-iso3166-lca/auditScore :cloud-itonami-iso3166-lca/isEnforcing :cloud-itonami-iso3166-lca/jurisdictionCode])
+    (:invariant "0.0 <= governor.auditScore <= 1.0 and auditScore is recalculated whenever any linked obligation changes state")
+    (:meaning "Maintains the compliance audit score within valid bounds and recalculates on obligation state changes."))
+
+  (class :cloud-itonami-iso3166-lca/MarketEntryPhase
+    (:extends [:kotoba/Resource])
+    (:implements [:cloud-itonami-iso3166-lca/DomainGovernedArtifact])
+    (:primary-key :cloud-itonami-iso3166-lca/entityId)
+    (:required [:cloud-itonami-iso3166-lca/entityId :cloud-itonami-iso3166-lca/phaseName :cloud-itonami-iso3166-lca/sequenceOrder :cloud-itonami-iso3166-lca/startDate :cloud-itonami-iso3166-lca/endDate :cloud-itonami-iso3166-lca/isComplete])
+    (:invariant "statuteFact.isAmended == false implies no linked obligation has changed state since statuteFact.effectiveDate")
+    (:meaning "Prevents modification of statute facts once they have been linked to active regulatory obligations."))
+
+  (class :cloud-itonami-iso3166-lca/StatuteFact
+    (:extends [:kotoba/Resource])
+    (:implements [:cloud-itonami-iso3166-lca/DomainGovernedArtifact])
+    (:primary-key :cloud-itonami-iso3166-lca/entityId)
+    (:required [:cloud-itonami-iso3166-lca/entityId :cloud-itonami-iso3166-lca/chapterNumber :cloud-itonami-iso3166-lca/sectionReference :cloud-itonami-iso3166-lca/factSummary :cloud-itonami-iso3166-lca/effectiveDate :cloud-itonami-iso3166-lca/isAmended])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A structured fact extracted from the Revised Laws of Saint Lucia, representing a legal provision relevant to market-entry compliance."))
+
+  (relation :cloud-itonami-iso3166-lca/governorMonitorsRegistration
+    (:from :cloud-itonami-iso3166-lca/ComplianceGovernor)
+    (:to :cloud-itonami-iso3166-lca/ProcurementRegistration)
+    (:foreign-key :cloud-itonami-iso3166-lca/entityId))
+
+  (relation :cloud-itonami-iso3166-lca/registrationRequiresLicense
+    (:from :cloud-itonami-iso3166-lca/ProcurementRegistration)
+    (:to :cloud-itonami-iso3166-lca/BusinessLicense)
+    (:foreign-key :cloud-itonami-iso3166-lca/entityId))
+
+  (relation :cloud-itonami-iso3166-lca/obligationDerivedFromStatute
+    (:from :cloud-itonami-iso3166-lca/RegulatoryObligation)
+    (:to :cloud-itonami-iso3166-lca/StatuteFact)
+    (:foreign-key :cloud-itonami-iso3166-lca/entityId))
+
+  (relation :cloud-itonami-iso3166-lca/phaseContainsObligation
+    (:from :cloud-itonami-iso3166-lca/MarketEntryPhase)
+    (:to :cloud-itonami-iso3166-lca/RegulatoryObligation)
+    (:foreign-key :cloud-itonami-iso3166-lca/entityId))
+
+  (relation :cloud-itonami-iso3166-lca/governorEnforcesPhase
+    (:from :cloud-itonami-iso3166-lca/ComplianceGovernor)
+    (:to :cloud-itonami-iso3166-lca/MarketEntryPhase)
+    (:foreign-key :cloud-itonami-iso3166-lca/entityId))
+
+  (action :cloud-itonami-iso3166-lca/submit-procurement-registration
+    (:target :cloud-itonami-iso3166-lca/ProcurementRegistration)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a new procurement registration record and sets initial status to pending for review by the Central Public Procurement Board."))
+
+  (action :cloud-itonami-iso3166-lca/approve-registration
+    (:target :cloud-itonami-iso3166-lca/ProcurementRegistration)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Transitions a pending procurement registration to approved status, granting the operator eligibility to bid on public contracts."))
+
+  (action :cloud-itonami-iso3166-lca/run-compliance-audit
+    (:target :cloud-itonami-iso3166-lca/ComplianceGovernor)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Executes a full compliance audit against all active obligations and updates the governor's audit score and timestamp."))
+
+  (action :cloud-itonami-iso3166-lca/advance-market-entry-phase
+    (:target :cloud-itonami-iso3166-lca/MarketEntryPhase)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks the current phase as complete and transitions the operator to the next sequential phase in the market-entry lifecycle."))
+
+  (action :cloud-itonami-iso3166-lca/fulfill-regulatory-obligation
+    (:target :cloud-itonami-iso3166-lca/RegulatoryObligation)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks a regulatory obligation as fulfilled, recording the completion timestamp and updating the compliance audit score."))
+
+)
